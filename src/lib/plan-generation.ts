@@ -25,7 +25,75 @@ How to build the plan:
 - Fit the habits to the life they described — their work pattern, commute, who is at home, what they already enjoy. Do not suggest a 6am gym session to someone who works night shifts.
 - Write names and reasons in plain, warm, direct language. Second person. No jargon, no cheerleading, no exclamation marks.
 
-The summary is one short paragraph, at most 60 words, saying what you noticed in their answers and what the plan is aimed at. Address them as "you".`;
+The summary is one short paragraph, at most 60 words, saying what you noticed in their answers and what the plan is aimed at. Address them as "you".
+
+Length limits are enforced and a reply that breaks one is rejected, so leave yourself room:
+- "name": aim for about 30 characters, never more than 40.
+- "why": aim for about 45 characters, never more than 60. A short fragment is fine — it does not need to be a sentence.`;
+
+type Classified =
+  | { kind: "retry"; correction: string }
+  | { kind: "fail"; status: number; error: string }
+  | { kind: "rethrow" };
+
+/**
+ * Sorts a thrown error into retry / give up / not ours.
+ *
+ * The subtle case is the last one: when the reply doesn't satisfy the zod
+ * schema the SDK throws a bare `AnthropicError`, which is the *base* class —
+ * not an `APIError` — so it slips past every status-code branch. That is a
+ * content problem the model can fix, so it feeds the corrective retry.
+ */
+export function classifyGenerationError(error: unknown): Classified {
+  if (error instanceof Anthropic.RateLimitError) {
+    return {
+      kind: "fail",
+      status: 503,
+      error: "Claude is busy right now. Try again in a moment.",
+    };
+  }
+  if (error instanceof Anthropic.AuthenticationError) {
+    return { kind: "fail", status: 500, error: "The ANTHROPIC_API_KEY isn't valid." };
+  }
+  if (error instanceof Anthropic.NotFoundError) {
+    return {
+      kind: "fail",
+      status: 500,
+      error: `The configured model "${PLAN_MODEL}" doesn't exist.`,
+    };
+  }
+  if (error instanceof Anthropic.APIConnectionError) {
+    return {
+      kind: "fail",
+      status: 503,
+      error: "Couldn't reach Claude. Check your connection.",
+    };
+  }
+  if (error instanceof Anthropic.APIError) {
+    return {
+      kind: "fail",
+      status: 502,
+      error: "Claude couldn't build a plan just now.",
+    };
+  }
+  if (error instanceof Anthropic.AnthropicError) {
+    const detail = error.message
+      .replace(/Failed to parse structured output:\s*/g, "")
+      .replace(/^AnthropicError:\s*/, "")
+      .slice(0, 500);
+
+    return {
+      kind: "retry",
+      correction: [
+        "Your previous reply did not match the required JSON shape:",
+        detail,
+        'Remember: "name" is at most 40 characters and "why" at most 60. Shorten them and return the whole plan again.',
+      ].join("\n"),
+    };
+  }
+
+  return { kind: "rethrow" };
+}
 
 export type PlanResult =
   | { ok: true; plan: Plan }
@@ -80,40 +148,18 @@ export async function requestPlan(answers: AnswerMap): Promise<PlanResult> {
         ],
       });
     } catch (error) {
-      if (error instanceof Anthropic.RateLimitError) {
-        return {
-          ok: false,
-          status: 503,
-          error: "Claude is busy right now. Try again in a moment.",
-        };
+      const verdict = classifyGenerationError(error);
+
+      if (verdict.kind === "rethrow") throw error;
+
+      if (verdict.kind === "fail") {
+        console.error("[plan]", verdict.error, error);
+        return { ok: false, status: verdict.status, error: verdict.error };
       }
-      if (error instanceof Anthropic.AuthenticationError) {
-        return { ok: false, status: 500, error: "The ANTHROPIC_API_KEY isn't valid." };
-      }
-      if (error instanceof Anthropic.NotFoundError) {
-        console.error("[plan] unknown model", PLAN_MODEL, error.message);
-        return {
-          ok: false,
-          status: 500,
-          error: `The configured model "${PLAN_MODEL}" doesn't exist.`,
-        };
-      }
-      if (error instanceof Anthropic.APIConnectionError) {
-        return {
-          ok: false,
-          status: 503,
-          error: "Couldn't reach Claude. Check your connection.",
-        };
-      }
-      if (error instanceof Anthropic.APIError) {
-        console.error("[plan] Anthropic API error", error.status, error.message);
-        return {
-          ok: false,
-          status: 502,
-          error: "Claude couldn't build a plan just now.",
-        };
-      }
-      throw error;
+
+      console.warn("[plan] schema mismatch, retrying once");
+      correction = verdict.correction;
+      continue;
     }
 
     if (message.stop_reason === "refusal") {

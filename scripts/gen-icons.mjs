@@ -1,9 +1,13 @@
 /**
- * Generates Steady's PWA icons: a moss square with a ginkgo tick circle.
+ * Generates Steady's icons: an ensō — a hand-brushed Zen circle, open at the
+ * top right — in moss on washi paper, with a single maple dot resting in the
+ * opening.
  *
- * No image libraries — it rasterises signed distance fields with 3x
- * supersampling and writes the PNGs by hand, so `npm run icons` works on a
- * clean checkout.
+ * No image libraries. The brush stroke is a signed distance field in polar
+ * coordinates: the radius wobbles slightly and the stroke swells through the
+ * middle of the sweep and tapers to a point where the brush lands and lifts.
+ * Rasterised with 4x supersampling and written out as PNG (and ICO) by hand,
+ * so `npm run icons` works on a clean checkout.
  *
  *   node scripts/gen-icons.mjs
  */
@@ -15,11 +19,124 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 
-const MOSS = [0x55, 0x66, 0x3f];
-const GINKGO = [0xc9, 0xa0, 0x4a];
-const WASHI = [0xf6, 0xf1, 0xe7];
+// ---------- Palette ----------
 
-const SAMPLES = 3;
+const WASHI = [0xf6, 0xf1, 0xe7];
+const MOSS = [0x55, 0x66, 0x3f];
+const MAPLE = [0xb5, 0x54, 0x2f];
+
+// ---------- Geometry (unit space: the icon is 1x1, centred on 0.5,0.5) ----------
+
+const TAU = Math.PI * 2;
+const DEG = Math.PI / 180;
+
+/** The opening sits at the top right. */
+const GAP_DEGREES = 38;
+const STROKE_START = 74 * DEG; // just past the gap, sweeping anticlockwise
+const STROKE_SWEEP = (360 - GAP_DEGREES) * DEG;
+
+const RADIUS = 0.34;
+const HALF_WIDTH_MAX = 0.04;
+
+const DOT_ANGLE = 55 * DEG; // centred in the opening
+const DOT_DISTANCE = 0.64 * RADIUS; // just inside the ring
+const DOT_RADIUS = 0.055;
+
+const SAMPLES = 4;
+
+/** A brushed circle is never perfectly round. */
+function strokeRadius(t) {
+  return (
+    RADIUS *
+    (1 +
+      0.016 * Math.sin(2.3 * Math.PI * t + 1.1) +
+      0.01 * Math.sin(5.1 * Math.PI * t + 0.4))
+  );
+}
+
+/** Thin where the brush lands, swelling through the body, lifting at the end. */
+function strokeHalfWidth(t) {
+  const body = 0.72 + 0.28 * Math.pow(Math.sin(Math.PI * t), 0.5);
+  const texture =
+    1 + 0.18 * Math.sin(3.3 * Math.PI * t + 0.9) + 0.08 * Math.sin(7.7 * Math.PI * t);
+  const lands = Math.min(1, Math.pow(t / 0.055, 0.5));
+  const lifts = Math.min(1, Math.pow((1 - t) / 0.085, 0.5));
+
+  return HALF_WIDTH_MAX * body * texture * lands * lifts;
+}
+
+/**
+ * Is this point on the stroke, or in the dot? `scale` shrinks the mark about
+ * the centre so maskable icons can sit inside the safe zone.
+ */
+function markAt(x, y, scale) {
+  const nx = (x - 0.5) / scale;
+  const ny = (y - 0.5) / scale; // y grows downwards
+
+  const distance = Math.hypot(nx, ny);
+
+  let angle = Math.atan2(-ny, nx); // measured with y upwards
+  if (angle < 0) angle += TAU;
+
+  let stroke = false;
+  let sweep = angle < STROKE_START ? angle + TAU : angle;
+
+  if (sweep <= STROKE_START + STROKE_SWEEP) {
+    const t = (sweep - STROKE_START) / STROKE_SWEEP;
+    stroke = Math.abs(distance - strokeRadius(t)) <= strokeHalfWidth(t);
+  }
+
+  const dotX = nx - Math.cos(DOT_ANGLE) * DOT_DISTANCE;
+  const dotY = ny + Math.sin(DOT_ANGLE) * DOT_DISTANCE;
+  const dot = Math.hypot(dotX, dotY) <= DOT_RADIUS;
+
+  return { stroke, dot };
+}
+
+function mix(base, layer, alpha) {
+  return [
+    Math.round(base[0] + (layer[0] - base[0]) * alpha),
+    Math.round(base[1] + (layer[1] - base[1]) * alpha),
+    Math.round(base[2] + (layer[2] - base[2]) * alpha),
+  ];
+}
+
+/** Opaque RGB — there is no alpha channel, so no icon is ever transparent. */
+function renderIcon(size, { scale = 1 } = {}) {
+  const pixels = Buffer.alloc(size * size * 3);
+  const step = 1 / (SAMPLES + 1);
+  const total = SAMPLES * SAMPLES;
+
+  for (let py = 0; py < size; py += 1) {
+    for (let px = 0; px < size; px += 1) {
+      let strokeHits = 0;
+      let dotHits = 0;
+
+      for (let sy = 1; sy <= SAMPLES; sy += 1) {
+        for (let sx = 1; sx <= SAMPLES; sx += 1) {
+          const { stroke, dot } = markAt(
+            (px + sx * step) / size,
+            (py + sy * step) / size,
+            scale,
+          );
+          if (stroke) strokeHits += 1;
+          if (dot) dotHits += 1;
+        }
+      }
+
+      let colour = WASHI;
+      colour = mix(colour, MOSS, strokeHits / total);
+      colour = mix(colour, MAPLE, dotHits / total);
+
+      const offset = (py * size + px) * 3;
+      pixels[offset] = colour[0];
+      pixels[offset + 1] = colour[1];
+      pixels[offset + 2] = colour[2];
+    }
+  }
+
+  return encodePng(size, size, pixels);
+}
 
 // ---------- PNG encoding ----------
 
@@ -61,7 +178,7 @@ function encodePng(width, height, pixels) {
   ihdr.writeUInt32BE(width, 0);
   ihdr.writeUInt32BE(height, 4);
   ihdr[8] = 8; // bit depth
-  ihdr[9] = 2; // colour type: truecolour
+  ihdr[9] = 2; // colour type: truecolour, no alpha
   ihdr[10] = 0; // deflate
   ihdr[11] = 0; // adaptive filtering
   ihdr[12] = 0; // no interlace
@@ -82,110 +199,61 @@ function encodePng(width, height, pixels) {
   ]);
 }
 
-// ---------- Geometry ----------
+// ---------- ICO encoding (PNG payloads, understood by every current browser) ----------
 
-/** Distance from point p to the segment ab. */
-function distanceToSegment(px, py, ax, ay, bx, by) {
-  const abx = bx - ax;
-  const aby = by - ay;
-  const apx = px - ax;
-  const apy = py - ay;
+function encodeIco(images) {
+  const header = Buffer.alloc(6);
+  header.writeUInt16LE(0, 0); // reserved
+  header.writeUInt16LE(1, 2); // type: icon
+  header.writeUInt16LE(images.length, 4);
 
-  const lengthSquared = abx * abx + aby * aby;
-  const t =
-    lengthSquared === 0
-      ? 0
-      : Math.max(0, Math.min(1, (apx * abx + apy * aby) / lengthSquared));
+  const directory = Buffer.alloc(16 * images.length);
+  let offset = header.length + directory.length;
 
-  const dx = apx - abx * t;
-  const dy = apy - aby * t;
+  images.forEach((image, index) => {
+    const at = index * 16;
+    directory[at] = image.size >= 256 ? 0 : image.size;
+    directory[at + 1] = image.size >= 256 ? 0 : image.size;
+    directory[at + 2] = 0; // palette size
+    directory[at + 3] = 0; // reserved
+    directory.writeUInt16LE(1, at + 4); // colour planes
+    directory.writeUInt16LE(32, at + 6); // bits per pixel
+    directory.writeUInt32LE(image.png.length, at + 8);
+    directory.writeUInt32LE(offset, at + 12);
+    offset += image.png.length;
+  });
 
-  return Math.hypot(dx, dy);
-}
-
-function mix(base, layer, alpha) {
-  return [
-    Math.round(base[0] + (layer[0] - base[0]) * alpha),
-    Math.round(base[1] + (layer[1] - base[1]) * alpha),
-    Math.round(base[2] + (layer[2] - base[2]) * alpha),
-  ];
-}
-
-/**
- * Coverage of the glyph (ring + tick) at a point in unit space, where the
- * glyph is centred on 0.5,0.5 and `scale` shrinks it for maskable safe zones.
- */
-function glyphCoverage(x, y, scale) {
-  const cx = 0.5;
-  const cy = 0.5;
-
-  const nx = (x - cx) / scale + cx;
-  const ny = (y - cy) / scale + cy;
-
-  const ringRadius = 0.3;
-  const ringHalfWidth = 0.032;
-
-  const ring =
-    Math.abs(Math.hypot(nx - cx, ny - cy) - ringRadius) <= ringHalfWidth;
-
-  // Tick: two segments, rounded joins, in the same unit space.
-  const tickHalfWidth = 0.03;
-  const tick =
-    distanceToSegment(nx, ny, 0.395, 0.505, 0.465, 0.59) <= tickHalfWidth ||
-    distanceToSegment(nx, ny, 0.465, 0.59, 0.625, 0.405) <= tickHalfWidth;
-
-  return { ring, tick };
-}
-
-function renderIcon(size, { scale = 1, background = MOSS } = {}) {
-  const pixels = Buffer.alloc(size * size * 3);
-  const step = 1 / (SAMPLES + 1);
-
-  for (let py = 0; py < size; py += 1) {
-    for (let px = 0; px < size; px += 1) {
-      let ringHits = 0;
-      let tickHits = 0;
-
-      for (let sy = 1; sy <= SAMPLES; sy += 1) {
-        for (let sx = 1; sx <= SAMPLES; sx += 1) {
-          const x = (px + sx * step) / size;
-          const y = (py + sy * step) / size;
-          const { ring, tick } = glyphCoverage(x, y, scale);
-          if (ring) ringHits += 1;
-          if (tick) tickHits += 1;
-        }
-      }
-
-      const total = SAMPLES * SAMPLES;
-      let colour = background;
-      colour = mix(colour, GINKGO, ringHits / total);
-      colour = mix(colour, WASHI, tickHits / total);
-
-      const offset = (py * size + px) * 3;
-      pixels[offset] = colour[0];
-      pixels[offset + 1] = colour[1];
-      pixels[offset + 2] = colour[2];
-    }
-  }
-
-  return encodePng(size, size, pixels);
+  return Buffer.concat([
+    header,
+    directory,
+    ...images.map((image) => image.png),
+  ]);
 }
 
 // ---------- Output ----------
 
-const targets = [
-  { path: "public/icons/icon-192.png", size: 192, options: {} },
-  { path: "public/icons/icon-512.png", size: 512, options: {} },
-  // Maskable icons get cropped to a circle on Android, so shrink into the
-  // 80% safe zone.
-  { path: "public/icons/icon-512-maskable.png", size: 512, options: { scale: 0.7 } },
-  { path: "public/apple-touch-icon.png", size: 180, options: {} },
-  { path: "src/app/icon.png", size: 96, options: {} },
-];
-
-for (const { path, size, options } of targets) {
+function write(path, data, note) {
   const absolute = join(ROOT, path);
   mkdirSync(dirname(absolute), { recursive: true });
-  writeFileSync(absolute, renderIcon(size, options));
-  console.log(`wrote ${path} (${size}x${size})`);
+  writeFileSync(absolute, data);
+  console.log(`wrote ${path} — ${note}`);
 }
+
+write("public/icons/icon-192.png", renderIcon(192), "PWA 192");
+write("public/icons/icon-512.png", renderIcon(512), "PWA 512");
+// Android crops maskable icons to a circle, so the mark sits in the safe zone.
+write(
+  "public/icons/icon-512-maskable.png",
+  renderIcon(512, { scale: 0.7 }),
+  "PWA 512 maskable, mark at 70%",
+);
+write("public/apple-touch-icon.png", renderIcon(180), "iOS home screen, full bleed");
+write("src/app/icon.png", renderIcon(96), "favicon link tag");
+write(
+  "public/favicon.ico",
+  encodeIco([
+    { size: 32, png: renderIcon(32) },
+    { size: 48, png: renderIcon(48) },
+  ]),
+  "/favicon.ico, 32 + 48",
+);

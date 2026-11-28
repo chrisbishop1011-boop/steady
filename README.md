@@ -122,9 +122,17 @@ check if you want something faster.
 npm run icons
 ```
 
-Draws the app icons from scratch (plum square, tangerine tick circle) and
-writes them to `public/icons/`. They're already committed — only re-run this if
-you change the artwork in `scripts/gen-icons.mjs`.
+Draws the app icons from scratch — an ensō, the hand-brushed Zen circle, in
+moss on washi with a maple dot in the opening — and writes every size:
+`public/favicon.ico` (32 and 48), `src/app/icon.png`,
+`public/apple-touch-icon.png` (180, full bleed), and the PWA 192, 512 and
+maskable 512 under `public/icons/`. They're already committed — only re-run
+this if you change the artwork in `scripts/gen-icons.mjs`.
+
+The brush is a distance field in polar coordinates: the radius wobbles, the
+stroke swells through the sweep and tapers where the brush lands and lifts.
+`RADIUS`, `HALF_WIDTH_MAX`, `GAP_DEGREES` and the dot constants at the top of
+the script are the dials worth touching.
 
 ---
 
@@ -173,7 +181,7 @@ vercel --prod   # promotes it to the production URL
 
 Open the deployed URL in **Safari** (not Chrome — only Safari can install to the
 home screen on iOS), tap the Share button, then **Add to Home Screen**. It
-launches full-screen with no browser chrome, using the plum theme colour.
+launches full-screen with no browser chrome, using the moss theme colour.
 
 iOS only offers this over HTTPS, so install from the Vercel URL rather than
 `localhost`.

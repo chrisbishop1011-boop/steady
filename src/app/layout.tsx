@@ -33,6 +33,7 @@ export const metadata: Metadata = {
   },
   icons: {
     icon: [
+      { url: "/favicon.ico", sizes: "32x32 48x48", type: "image/x-icon" },
       { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
       { url: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
     ],
@@ -42,10 +43,8 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#55663F" },
-    { media: "(prefers-color-scheme: dark)", color: "#2A2F24" },
-  ],
+  // Matches the manifest's theme_color in both schemes.
+  themeColor: "#55663F",
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
