@@ -11,6 +11,8 @@ export default clerkMiddleware();
 
 export const config = {
   matcher: [
+    // The root decides where to send you, so it needs the auth context too.
+    "/",
     // Everything except Next internals and static files.
     "/((?!_next|[^?]*\\.(?:html?|css|js(?!on)|jpe?g|webp|png|gif|svg|ttf|woff2?|ico|txt|webmanifest)).*)",
     "/(api|trpc)(.*)",

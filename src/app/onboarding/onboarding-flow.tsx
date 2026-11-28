@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 
 import { saveAnswer } from "@/actions/onboarding";
 import { CheckIcon, ChevronLeftIcon } from "@/components/icons";
+import { BalancePointMark } from "@/components/logo";
 import type { Plan } from "@/lib/plan";
 import {
   QUESTIONS,
@@ -155,8 +156,10 @@ export function OnboardingFlow({
               <p className="display text-base">{question.section}</p>
             </div>
 
-            {/* Keeps the label optically centred against the back button. */}
-            <span aria-hidden className="tap" />
+            {/* Balances the back button and keeps the label centred. */}
+            <span className="tap flex items-center justify-center">
+              <BalancePointMark className="h-7 w-7" tone="on-moss" />
+            </span>
           </div>
 
           <div

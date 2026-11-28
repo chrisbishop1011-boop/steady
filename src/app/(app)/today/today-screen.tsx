@@ -10,6 +10,7 @@ import {
   ChevronLeftIcon,
   ChevronRightIcon,
 } from "@/components/icons";
+import { Logo } from "@/components/logo";
 import { CATEGORIES, type Category } from "@/lib/categories";
 import {
   addDays,
@@ -111,7 +112,7 @@ export function TodayScreen({
       <header className="border-b border-header-line bg-header px-4 pb-4 text-header-ink pad-top-safe">
         <div className="mx-auto max-w-md">
           <div className="flex min-h-9 items-center justify-between">
-            <span className="display text-base tracking-wide">Steady</span>
+            <Logo tone="on-moss" />
             <UserButton />
           </div>
 

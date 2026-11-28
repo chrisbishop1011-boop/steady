@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 
 import { acceptPlan } from "@/actions/onboarding";
 import { CloseIcon } from "@/components/icons";
+import { BalancePointMark } from "@/components/logo";
 import { CATEGORIES } from "@/lib/categories";
 import type { Plan, PlanHabit } from "@/lib/plan";
 
@@ -49,9 +50,14 @@ export function PlanReview({
   return (
     <div className="min-h-dvh bg-bg">
       <header className="border-b border-header-line bg-header px-4 pb-5 text-header-ink pad-top-safe">
-        <div className="mx-auto max-w-md">
-          <p className="text-xs text-header-ink-soft">Your starter plan</p>
-          <h1 className="display mt-1 text-2xl">Here&rsquo;s what I noticed</h1>
+        <div className="mx-auto flex max-w-md items-start gap-3">
+          <BalancePointMark className="mt-0.5 h-9 w-9 shrink-0" tone="on-moss" />
+          <div>
+            <p className="text-xs text-header-ink-soft">Your starter plan</p>
+            <h1 className="display mt-1 text-2xl">
+              Here&rsquo;s what I noticed
+            </h1>
+          </div>
         </div>
       </header>
 

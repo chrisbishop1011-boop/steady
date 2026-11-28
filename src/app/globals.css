@@ -22,6 +22,9 @@
   --maple-ink: #fbf8f2;
   --ginkgo: #c9a04a;
   --koi: #5b7480;
+  /* The lake stone in the Balance point mark. Reads on both themes, so it
+     is deliberately not overridden in the dark block below. */
+  --lake: #7d97a5;
 
   /* The header is moss itself in light mode. */
   --header: var(--moss);
@@ -81,6 +84,7 @@
   --color-ginkgo: var(--ginkgo);
   --color-koi: var(--koi);
   --color-koi-tint: var(--koi-tint);
+  --color-lake: var(--lake);
   --color-grid: var(--grid);
 
   --color-header: var(--header);

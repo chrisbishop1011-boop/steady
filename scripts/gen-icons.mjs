@@ -1,13 +1,11 @@
 /**
- * Generates Steady's icons: an ensō — a hand-brushed Zen circle, open at the
- * top right — in moss on washi paper, with a single maple dot resting in the
- * opening.
+ * Generates Steady's icons: the Balance point mark — a flat washi slab with a
+ * pale lake stone resting at the tipping point — on a moss square.
  *
- * No image libraries. The brush stroke is a signed distance field in polar
- * coordinates: the radius wobbles slightly and the stroke swells through the
- * middle of the sweep and tapers to a point where the brush lands and lifts.
- * Rasterised with 4x supersampling and written out as PNG (and ICO) by hand,
- * so `npm run icons` works on a clean checkout.
+ * No image libraries. Geometry is defined in the same 100x100 space as the
+ * SVG logo in src/components/logo.tsx, tested per pixel with 4x supersampling,
+ * and written out as PNG (and ICO) by hand, so `npm run icons` works on a
+ * clean checkout.
  *
  *   node scripts/gen-icons.mjs
  */
@@ -21,76 +19,68 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 
 // ---------- Palette ----------
 
-const WASHI = [0xf6, 0xf1, 0xe7];
-const MOSS = [0x55, 0x66, 0x3f];
-const MAPLE = [0xb5, 0x54, 0x2f];
+const MOSS = [0x55, 0x66, 0x3f]; // background
+const WASHI = [0xf6, 0xf1, 0xe7]; // the slab
+const PALE_LAKE = [0xb9, 0xc8, 0xcf]; // the stone
 
-// ---------- Geometry (unit space: the icon is 1x1, centred on 0.5,0.5) ----------
+// ---------- Geometry, in a 100x100 design space ----------
 
-const TAU = Math.PI * 2;
 const DEG = Math.PI / 180;
 
-/** The opening sits at the top right. */
-const GAP_DEGREES = 38;
-const STROKE_START = 74 * DEG; // just past the gap, sweeping anticlockwise
-const STROKE_SWEEP = (360 - GAP_DEGREES) * DEG;
-
-const RADIUS = 0.34;
-const HALF_WIDTH_MAX = 0.04;
-
-const DOT_ANGLE = 55 * DEG; // centred in the opening
-const DOT_DISTANCE = 0.64 * RADIUS; // just inside the ring
-const DOT_RADIUS = 0.055;
+const SLAB = { cx: 48, cy: 64, rx: 24, ry: 7.5, rotation: -6 };
+const STONE = { cx: 58, cy: 49, r: 7.5 };
 
 const SAMPLES = 4;
 
-/** A brushed circle is never perfectly round. */
-function strokeRadius(t) {
-  return (
-    RADIUS *
-    (1 +
-      0.016 * Math.sin(2.3 * Math.PI * t + 1.1) +
-      0.01 * Math.sin(5.1 * Math.PI * t + 0.4))
-  );
-}
+/**
+ * `scale` shrinks the mark about the centre of the square. Maskable icons use
+ * it if the mark would otherwise reach outside the safe zone.
+ */
+function markAt(x, y, scale) {
+  const px = (x * 100 - 50) / scale + 50;
+  const py = (y * 100 - 50) / scale + 50;
 
-/** Thin where the brush lands, swelling through the body, lifting at the end. */
-function strokeHalfWidth(t) {
-  const body = 0.72 + 0.28 * Math.pow(Math.sin(Math.PI * t), 0.5);
-  const texture =
-    1 + 0.18 * Math.sin(3.3 * Math.PI * t + 0.9) + 0.08 * Math.sin(7.7 * Math.PI * t);
-  const lands = Math.min(1, Math.pow(t / 0.055, 0.5));
-  const lifts = Math.min(1, Math.pow((1 - t) / 0.085, 0.5));
+  // Rotate the sample back into the ellipse's own frame, then do the
+  // ordinary axis-aligned test.
+  const dx = px - SLAB.cx;
+  const dy = py - SLAB.cy;
+  const angle = -SLAB.rotation * DEG;
+  const u = dx * Math.cos(angle) - dy * Math.sin(angle);
+  const v = dx * Math.sin(angle) + dy * Math.cos(angle);
+  const slab = (u / SLAB.rx) ** 2 + (v / SLAB.ry) ** 2 <= 1;
 
-  return HALF_WIDTH_MAX * body * texture * lands * lifts;
+  const stone =
+    Math.hypot(px - STONE.cx, py - STONE.cy) <= STONE.r;
+
+  return { slab, stone };
 }
 
 /**
- * Is this point on the stroke, or in the dot? `scale` shrinks the mark about
- * the centre so maskable icons can sit inside the safe zone.
+ * Furthest the mark reaches from the centre of the square. Android masks a
+ * maskable icon to a circle of radius 40 in this space, so this must stay
+ * under that.
  */
-function markAt(x, y, scale) {
-  const nx = (x - 0.5) / scale;
-  const ny = (y - 0.5) / scale; // y grows downwards
+function markReach() {
+  let furthest = 0;
 
-  const distance = Math.hypot(nx, ny);
+  for (let step = 0; step < 720; step += 1) {
+    const t = (step / 720) * Math.PI * 2;
 
-  let angle = Math.atan2(-ny, nx); // measured with y upwards
-  if (angle < 0) angle += TAU;
+    // A point on the slab's rim, rotated into place.
+    const ex = SLAB.rx * Math.cos(t);
+    const ey = SLAB.ry * Math.sin(t);
+    const angle = SLAB.rotation * DEG;
+    const sx = SLAB.cx + ex * Math.cos(angle) - ey * Math.sin(angle);
+    const sy = SLAB.cy + ex * Math.sin(angle) + ey * Math.cos(angle);
+    furthest = Math.max(furthest, Math.hypot(sx - 50, sy - 50));
 
-  let stroke = false;
-  let sweep = angle < STROKE_START ? angle + TAU : angle;
-
-  if (sweep <= STROKE_START + STROKE_SWEEP) {
-    const t = (sweep - STROKE_START) / STROKE_SWEEP;
-    stroke = Math.abs(distance - strokeRadius(t)) <= strokeHalfWidth(t);
+    // And one on the stone's rim.
+    const tx = STONE.cx + STONE.r * Math.cos(t);
+    const ty = STONE.cy + STONE.r * Math.sin(t);
+    furthest = Math.max(furthest, Math.hypot(tx - 50, ty - 50));
   }
 
-  const dotX = nx - Math.cos(DOT_ANGLE) * DOT_DISTANCE;
-  const dotY = ny + Math.sin(DOT_ANGLE) * DOT_DISTANCE;
-  const dot = Math.hypot(dotX, dotY) <= DOT_RADIUS;
-
-  return { stroke, dot };
+  return furthest;
 }
 
 function mix(base, layer, alpha) {
@@ -109,24 +99,24 @@ function renderIcon(size, { scale = 1 } = {}) {
 
   for (let py = 0; py < size; py += 1) {
     for (let px = 0; px < size; px += 1) {
-      let strokeHits = 0;
-      let dotHits = 0;
+      let slabHits = 0;
+      let stoneHits = 0;
 
       for (let sy = 1; sy <= SAMPLES; sy += 1) {
         for (let sx = 1; sx <= SAMPLES; sx += 1) {
-          const { stroke, dot } = markAt(
+          const { slab, stone } = markAt(
             (px + sx * step) / size,
             (py + sy * step) / size,
             scale,
           );
-          if (stroke) strokeHits += 1;
-          if (dot) dotHits += 1;
+          if (slab) slabHits += 1;
+          if (stone) stoneHits += 1;
         }
       }
 
-      let colour = WASHI;
-      colour = mix(colour, MOSS, strokeHits / total);
-      colour = mix(colour, MAPLE, dotHits / total);
+      let colour = MOSS;
+      colour = mix(colour, WASHI, slabHits / total);
+      colour = mix(colour, PALE_LAKE, stoneHits / total);
 
       const offset = (py * size + px) * 3;
       pixels[offset] = colour[0];
@@ -223,14 +213,19 @@ function encodeIco(images) {
     offset += image.png.length;
   });
 
-  return Buffer.concat([
-    header,
-    directory,
-    ...images.map((image) => image.png),
-  ]);
+  return Buffer.concat([header, directory, ...images.map((i) => i.png)]);
 }
 
 // ---------- Output ----------
+
+const SAFE_ZONE_RADIUS = 40; // of 50, i.e. the inner 80% circle
+const reach = markReach();
+const maskableScale = reach <= SAFE_ZONE_RADIUS ? 1 : SAFE_ZONE_RADIUS / reach;
+
+console.log(
+  `mark reaches ${reach.toFixed(1)} of ${SAFE_ZONE_RADIUS} safe-zone units ` +
+    `— maskable scale ${maskableScale.toFixed(2)}`,
+);
 
 function write(path, data, note) {
   const absolute = join(ROOT, path);
@@ -241,11 +236,10 @@ function write(path, data, note) {
 
 write("public/icons/icon-192.png", renderIcon(192), "PWA 192");
 write("public/icons/icon-512.png", renderIcon(512), "PWA 512");
-// Android crops maskable icons to a circle, so the mark sits in the safe zone.
 write(
   "public/icons/icon-512-maskable.png",
-  renderIcon(512, { scale: 0.7 }),
-  "PWA 512 maskable, mark at 70%",
+  renderIcon(512, { scale: maskableScale }),
+  "PWA 512 maskable",
 );
 write("public/apple-touch-icon.png", renderIcon(180), "iOS home screen, full bleed");
 write("src/app/icon.png", renderIcon(96), "favicon link tag");
