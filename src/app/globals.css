@@ -1,0 +1,146 @@
+@import "tailwindcss";
+
+/* ---------------------------------------------------------------------------
+   Japanese garden in autumn. Every colour lives here — change a value and it
+   propagates through the whole app.
+   --------------------------------------------------------------------------- */
+
+:root {
+  color-scheme: light dark;
+
+  /* Surfaces and ink */
+  --bg: #f6f1e7; /* washi paper */
+  --surface: #fbf8f2;
+  --line: #e4dccb;
+  --ink: #2b2a26; /* sumi */
+  --muted: #7a7365; /* stone */
+
+  /* Accents */
+  --moss: #55663f;
+  --moss-ink: #fbf8f2; /* text/icon sitting on a moss fill */
+  --maple: #b5542f;
+  --maple-ink: #fbf8f2;
+  --ginkgo: #c9a04a;
+  --koi: #5b7480;
+
+  /* The header is moss itself in light mode. */
+  --header: var(--moss);
+  --header-ink: #fbf8f2;
+  --header-ink-soft: #c8d1ba;
+  --header-line: #46542f;
+
+  /* Derived tints — a ticked row is maple at ~12%. */
+  --maple-tint: color-mix(in srgb, var(--maple) 12%, var(--surface));
+  --moss-tint: color-mix(in srgb, var(--moss) 10%, var(--surface));
+  --koi-tint: color-mix(in srgb, var(--koi) 12%, var(--surface));
+  --grid: color-mix(in srgb, var(--line) 75%, var(--bg));
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1e1d1a;
+    --surface: #26241f;
+    --line: #3a372f;
+    --ink: #ede6d8;
+    --muted: #a39c8c;
+
+    --moss: #8a9a6e;
+    --moss-ink: #1e1d1a; /* dark ink on the lighter dark-mode moss */
+    --maple: #d07a5c;
+    --maple-ink: #1e1d1a;
+    --ginkgo: #d9b565;
+    --koi: #8ba3ae;
+
+    /* A full-strength moss bar would glare at night, so the header is a deep
+       moss-tinted surface and moss stays the accent. */
+    --header: #2a2f24;
+    --header-ink: #ede6d8;
+    --header-ink-soft: #a39c8c;
+    --header-line: #3b4232;
+
+    --maple-tint: color-mix(in srgb, var(--maple) 14%, var(--surface));
+    --moss-tint: color-mix(in srgb, var(--moss) 12%, var(--surface));
+    --koi-tint: color-mix(in srgb, var(--koi) 14%, var(--surface));
+    --grid: color-mix(in srgb, var(--line) 85%, var(--bg));
+  }
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+
+  --color-moss: var(--moss);
+  --color-moss-ink: var(--moss-ink);
+  --color-moss-tint: var(--moss-tint);
+  --color-maple: var(--maple);
+  --color-maple-ink: var(--maple-ink);
+  --color-maple-tint: var(--maple-tint);
+  --color-ginkgo: var(--ginkgo);
+  --color-koi: var(--koi);
+  --color-koi-tint: var(--koi-tint);
+  --color-grid: var(--grid);
+
+  --color-header: var(--header);
+  --color-header-ink: var(--header-ink);
+  --color-header-ink-soft: var(--header-ink-soft);
+  --color-header-line: var(--header-line);
+
+  --radius-card: 16px;
+  --radius-field: 14px;
+
+  --font-sans: var(--font-zen), ui-sans-serif, system-ui, -apple-system,
+    "Segoe UI", sans-serif;
+  --font-display: var(--font-shippori), ui-serif, Georgia, "Times New Roman",
+    serif;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    background-color: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-weight: 400;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+    color: inherit;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--moss);
+    outline-offset: 2px;
+  }
+}
+
+/* Headings and big numbers wear Shippori Mincho. */
+@utility display {
+  font-family: var(--font-display);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+/* Every interactive row, pill and arrow is at least 44px in both axes. */
+@utility tap {
+  min-height: 44px;
+  min-width: 44px;
+}
+
+@utility pad-top-safe {
+  padding-top: max(env(safe-area-inset-top), 0.875rem);
+}
+
+@utility pad-bottom-safe {
+  padding-bottom: max(env(safe-area-inset-bottom), 0.5rem);
+}

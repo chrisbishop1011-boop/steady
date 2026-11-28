@@ -1,0 +1,18 @@
+import { SignIn } from "@clerk/nextjs";
+import type { Metadata } from "next";
+
+export const metadata: Metadata = { title: "Sign in" };
+
+export default function SignInPage() {
+  return (
+    <main className="flex min-h-dvh flex-col items-center justify-center gap-8 bg-bg px-4 py-12">
+      <div className="text-center">
+        <h1 className="display text-3xl">Steady</h1>
+        <p className="mt-2 text-sm text-muted">
+          Rest, Move, Fuel, People, Play — one week at a time.
+        </p>
+      </div>
+      <SignIn />
+    </main>
+  );
+}
