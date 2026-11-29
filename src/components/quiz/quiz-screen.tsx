@@ -18,8 +18,7 @@ export function QuizScreen({
   progressPercent,
   selected,
   options,
-  onRecord,
-  onAdvance,
+  onAnswer,
   onBack,
   canGoBack,
   error,
@@ -32,8 +31,8 @@ export function QuizScreen({
   selected: AnswerValue | undefined;
   /** Overrides the question's own options when some don't apply. */
   options?: readonly string[];
-  onRecord: (value: AnswerValue) => void;
-  onAdvance: () => void;
+  /** Records the answer and moves on — every question type does both. */
+  onAnswer: (value: AnswerValue) => void;
   onBack: () => void;
   canGoBack: boolean;
   error?: string | null;
@@ -86,8 +85,7 @@ export function QuizScreen({
         question={question}
         options={options ?? ("options" in question ? question.options : [])}
         selected={selected}
-        onRecord={onRecord}
-        onAdvance={onAdvance}
+        onAnswer={onAnswer}
       />
 
       {error ? (
@@ -106,14 +104,12 @@ function QuestionBody({
   question,
   options,
   selected,
-  onRecord,
-  onAdvance,
+  onAnswer,
 }: {
   question: Question;
   options: readonly string[];
   selected: AnswerValue | undefined;
-  onRecord: (value: AnswerValue) => void;
-  onAdvance: () => void;
+  onAnswer: (value: AnswerValue) => void;
 }) {
   // Multi-select keeps a local draft until Continue is pressed.
   const [picked, setPicked] = useState<string[]>(
@@ -131,10 +127,7 @@ function QuestionBody({
               <OptionButton
                 label={option}
                 active={selected === option}
-                onClick={() => {
-                  onRecord(option);
-                  onAdvance();
-                }}
+                onClick={() => onAnswer(option)}
               />
             </li>
           ))}
@@ -151,10 +144,7 @@ function QuestionBody({
               <button
                 key={value}
                 type="button"
-                onClick={() => {
-                  onRecord(value);
-                  onAdvance();
-                }}
+                onClick={() => onAnswer(value)}
                 aria-pressed={selected === value}
                 className={`tap rounded-field border text-lg tabular-nums transition-colors ${
                   selected === value
@@ -207,10 +197,7 @@ function QuestionBody({
               <button
                 type="button"
                 disabled={picked.length === 0}
-                onClick={() => {
-                  onRecord(picked);
-                  onAdvance();
-                }}
+                onClick={() => onAnswer(picked)}
                 className="tap w-full rounded-field bg-moss px-6 font-medium text-moss-ink disabled:opacity-40"
               >
                 Continue

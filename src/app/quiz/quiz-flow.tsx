@@ -5,17 +5,9 @@ import { useEffect, useState } from "react";
 
 import { BalancePointMark } from "@/components/logo";
 import { QuizScreen } from "@/components/quiz/quiz-screen";
-import {
-  readStoredAnswers,
-  writeStoredAnswer,
-} from "@/lib/quiz-storage";
-import {
-  QUESTIONS,
-  TOTAL_QUESTIONS,
-  firstUnansweredIndex,
-  type AnswerMap,
-  type AnswerValue,
-} from "@/lib/questions";
+import { useQuizNavigation } from "@/components/quiz/use-quiz-navigation";
+import { readStoredAnswers, writeStoredAnswer } from "@/lib/quiz-storage";
+import { firstUnansweredId, type AnswerValue } from "@/lib/questions";
 
 /**
  * The quiz as a signed-out visitor sees it. Answers go to localStorage; the
@@ -23,8 +15,7 @@ import {
  * account to belong to, so generation waits until sign-up.
  */
 export function QuizFlow() {
-  const [answers, setAnswers] = useState<AnswerMap>({});
-  const [index, setIndex] = useState(0);
+  const nav = useQuizNavigation({});
   const [done, setDone] = useState(false);
 
   /**
@@ -37,8 +28,10 @@ export function QuizFlow() {
     const stored = readStoredAnswers();
     if (Object.keys(stored).length === 0) return;
 
-    setAnswers(stored);
-    setIndex(firstUnansweredIndex(stored));
+    nav.setAnswers(stored);
+    nav.setCurrentId(firstUnansweredId(stored));
+    // Running once on mount is the point; nav is recreated every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   if (done) {
@@ -46,40 +39,30 @@ export function QuizFlow() {
       <SignUpGate
         onBack={() => {
           setDone(false);
-          setIndex(TOTAL_QUESTIONS - 1);
+          nav.jumpToLast();
         }}
       />
     );
   }
 
-  const question = QUESTIONS[index];
-
-  function record(value: AnswerValue) {
-    setAnswers((previous) => ({ ...previous, [question.id]: value }));
-    writeStoredAnswer(question.id, value);
+  function handleAnswer(value: AnswerValue) {
+    const questionId = nav.question.id;
+    const result = nav.answer(value);
+    writeStoredAnswer(questionId, value);
+    if (result.done) setDone(true);
   }
-
-  function goForward() {
-    if (index + 1 < TOTAL_QUESTIONS) {
-      setIndex(index + 1);
-    } else {
-      setDone(true);
-    }
-  }
-
-  const answered = answers[question.id] !== undefined;
 
   return (
     <QuizScreen
-      question={question}
-      position={index + 1}
-      total={TOTAL_QUESTIONS}
-      progressPercent={((index + (answered ? 1 : 0)) / TOTAL_QUESTIONS) * 100}
-      selected={answers[question.id]}
-      onRecord={record}
-      onAdvance={goForward}
-      onBack={() => setIndex(Math.max(0, index - 1))}
-      canGoBack={index > 0}
+      question={nav.question}
+      position={nav.position}
+      total={nav.total}
+      progressPercent={nav.progressPercent}
+      selected={nav.selected}
+      options={nav.options}
+      onAnswer={handleAnswer}
+      onBack={nav.goBack}
+      canGoBack={nav.canGoBack}
     />
   );
 }

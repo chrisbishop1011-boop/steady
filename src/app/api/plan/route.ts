@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { getOnboarding } from "@/lib/onboarding";
 import type { Plan } from "@/lib/plan";
 import { requestPlan } from "@/lib/plan-generation";
-import { isAnswered, QUESTIONS } from "@/lib/questions";
+import { applicableQuestions, isAnswered } from "@/lib/questions";
 import { requireUserId } from "@/lib/session";
 
 export const runtime = "nodejs";
@@ -19,7 +19,8 @@ export async function POST() {
   const row = await getOnboarding(userId);
   const answers = row?.answers ?? {};
 
-  const unanswered = QUESTIONS.filter(
+  // Only the questions this person was actually asked need answering.
+  const unanswered = applicableQuestions(answers).filter(
     (question) => !isAnswered(question, answers),
   );
 

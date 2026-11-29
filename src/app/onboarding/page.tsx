@@ -5,7 +5,6 @@ import { redirect } from "next/navigation";
 import { db } from "@/db";
 import { habits } from "@/db/schema";
 import { getOnboarding } from "@/lib/onboarding";
-import { firstUnansweredIndex } from "@/lib/questions";
 import { requireUserId } from "@/lib/session";
 
 import { OnboardingFlow } from "./onboarding-flow";
@@ -28,7 +27,6 @@ export default async function OnboardingPage() {
   return (
     <OnboardingFlow
       initialAnswers={answers}
-      startIndex={firstUnansweredIndex(answers)}
       existingHabitCount={Number(existing) || 0}
     />
   );

@@ -4,14 +4,9 @@ import { useEffect, useRef, useState } from "react";
 
 import { saveAnswer } from "@/actions/onboarding";
 import { BuildingPlan, QuizScreen } from "@/components/quiz/quiz-screen";
+import { useQuizNavigation } from "@/components/quiz/use-quiz-navigation";
 import type { Plan } from "@/lib/plan";
-import {
-  QUESTIONS,
-  TOTAL_QUESTIONS,
-  allAnswered,
-  type AnswerMap,
-  type AnswerValue,
-} from "@/lib/questions";
+import { allAnswered, type AnswerMap, type AnswerValue } from "@/lib/questions";
 
 import { PlanReview } from "./plan-review";
 
@@ -19,15 +14,12 @@ type Stage = "quiz" | "building" | "review" | "error";
 
 export function OnboardingFlow({
   initialAnswers,
-  startIndex,
   existingHabitCount,
 }: {
   initialAnswers: AnswerMap;
-  startIndex: number;
   existingHabitCount: number;
 }) {
-  const [answers, setAnswers] = useState<AnswerMap>(initialAnswers);
-  const [index, setIndex] = useState(startIndex);
+  const nav = useQuizNavigation(initialAnswers);
   // Arriving with every answer already in hand — the usual case straight
   // after signing up from the quiz — goes straight to generating.
   const [stage, setStage] = useState<Stage>(() =>
@@ -45,28 +37,19 @@ export function OnboardingFlow({
     if (stage !== "building" || autoStarted.current) return;
     autoStarted.current = true;
     void generate();
-    // generate is stable for this purpose; the guard above makes it run once.
+    // Guarded to run at most once; generate reads only refs and setters.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const question = QUESTIONS[index];
+  function handleAnswer(value: AnswerValue) {
+    const questionId = nav.question.id;
+    const result = nav.answer(value);
 
-  function record(value: AnswerValue) {
-    setAnswers((previous) => ({ ...previous, [question.id]: value }));
-    pendingSave.current = saveAnswer({
-      questionId: question.id,
-      value,
-    }).catch(() => {
+    pendingSave.current = saveAnswer({ questionId, value }).catch(() => {
       setError("We couldn't save that answer. Check your connection.");
     });
-  }
 
-  function goForward() {
-    if (index + 1 < TOTAL_QUESTIONS) {
-      setIndex(index + 1);
-    } else {
-      void generate();
-    }
+    if (result.done) void generate();
   }
 
   async function generate() {
@@ -120,7 +103,7 @@ export function OnboardingFlow({
             type="button"
             onClick={() => {
               setStage("quiz");
-              setIndex(TOTAL_QUESTIONS - 1);
+              nav.jumpToLast();
             }}
             className="tap w-full rounded-field border border-line px-6 text-muted"
           >
@@ -141,19 +124,17 @@ export function OnboardingFlow({
     );
   }
 
-  const answered = answers[question.id] !== undefined;
-
   return (
     <QuizScreen
-      question={question}
-      position={index + 1}
-      total={TOTAL_QUESTIONS}
-      progressPercent={((index + (answered ? 1 : 0)) / TOTAL_QUESTIONS) * 100}
-      selected={answers[question.id]}
-      onRecord={record}
-      onAdvance={goForward}
-      onBack={() => setIndex(Math.max(0, index - 1))}
-      canGoBack={index > 0}
+      question={nav.question}
+      position={nav.position}
+      total={nav.total}
+      progressPercent={nav.progressPercent}
+      selected={nav.selected}
+      options={nav.options}
+      onAnswer={handleAnswer}
+      onBack={nav.goBack}
+      canGoBack={nav.canGoBack}
       error={error}
     />
   );

@@ -265,17 +265,105 @@ export function isAnswered(question: Question, answers: AnswerMap): boolean {
   return value !== undefined && isValidAnswer(question, value);
 }
 
-/** The first question without a valid answer — where a resumed quiz picks up. */
-export function firstUnansweredIndex(answers: AnswerMap): number {
-  const index = QUESTIONS.findIndex(
-    (question) => !isAnswered(question, answers),
-  );
-  return index === -1 ? QUESTIONS.length - 1 : index;
+/**
+ * Why a question isn't being asked, or null if it is. Returning the reason
+ * rather than a boolean means the coach can be told what we inferred instead
+ * of simply seeing a gap.
+ */
+export function skipReason(
+  question: Question,
+  answers: AnswerMap,
+): string | null {
+  if (question.id === "q4") {
+    if (answers.q3 === "Remote") {
+      return "not asked — they work remotely, so there is no commute";
+    }
+    if (answers.q3 === "Not working") {
+      return "not asked — they are not working, so there is no commute";
+    }
+  }
+
+  if (question.id === "q11" && answers.q9 === "4+ times") {
+    return "not asked — they already exercise 4+ times a week, so assume an existing routine to build around rather than a new slot to find";
+  }
+
+  return null;
 }
 
-/** True once every question has a valid answer — the plan can be built. */
+/** The questions this person actually gets asked, in order. */
+export function applicableQuestions(answers: AnswerMap): Question[] {
+  return QUESTIONS.filter((question) => skipReason(question, answers) === null);
+}
+
+/**
+ * The options to show. Some choices stop making sense given an earlier
+ * answer — the question still gets asked, just without them.
+ */
+export function optionsFor(
+  question: Question,
+  answers: AnswerMap,
+): readonly string[] {
+  if (!("options" in question)) return [];
+
+  if (question.id === "q17" && answers.q15 === "Single") {
+    return question.options.filter((option) => option !== "Partner");
+  }
+
+  return question.options;
+}
+
+/** Strips a stored choice that is no longer on offer. */
+export function visibleAnswer(
+  question: Question,
+  answers: AnswerMap,
+): AnswerValue | undefined {
+  const value = answers[question.id];
+  if (!Array.isArray(value)) return value;
+
+  const allowed = optionsFor(question, answers);
+  return value.filter((item) => allowed.includes(item));
+}
+
+/** Where a resumed quiz picks up. */
+export function firstUnansweredId(answers: AnswerMap): string {
+  const applicable = applicableQuestions(answers);
+  const next = applicable.find((question) => !isAnswered(question, answers));
+  return (next ?? applicable[applicable.length - 1]).id;
+}
+
+/** 1-based position among the questions that apply. */
+export function positionOf(answers: AnswerMap, questionId: string): number {
+  const index = applicableQuestions(answers).findIndex(
+    (question) => question.id === questionId,
+  );
+  return index === -1 ? 1 : index + 1;
+}
+
+export function nextQuestionId(
+  answers: AnswerMap,
+  questionId: string,
+): string | null {
+  const applicable = applicableQuestions(answers);
+  const index = applicable.findIndex((question) => question.id === questionId);
+  return index === -1 || index + 1 >= applicable.length
+    ? null
+    : applicable[index + 1].id;
+}
+
+export function previousQuestionId(
+  answers: AnswerMap,
+  questionId: string,
+): string | null {
+  const applicable = applicableQuestions(answers);
+  const index = applicable.findIndex((question) => question.id === questionId);
+  return index <= 0 ? null : applicable[index - 1].id;
+}
+
+/** True once every question that applies has a valid answer. */
 export function allAnswered(answers: AnswerMap): boolean {
-  return QUESTIONS.every((question) => isAnswered(question, answers));
+  return applicableQuestions(answers).every((question) =>
+    isAnswered(question, answers),
+  );
 }
 
 /** How many habits the plan should contain, from the last question. */
@@ -290,14 +378,21 @@ export function habitCountForAppetite(answers: AnswerMap): number {
   }
 }
 
-/** Renders the answers as plain Q&A text for the model. */
+/**
+ * Renders the answers as plain Q&A text for the model. A question that
+ * wasn't asked carries the reason, so the coach can act on the inference
+ * rather than treat it as missing data.
+ */
 export function formatAnswersForPrompt(answers: AnswerMap): string {
   return QUESTIONS.map((question) => {
-    const value = answers[question.id];
+    const skipped = skipReason(question, answers);
+    const value = visibleAnswer(question, answers);
 
-    const rendered =
-      value === undefined
-        ? "(skipped)"
+    const rendered = skipped
+      ? `(${skipped})`
+      : value === undefined ||
+          (Array.isArray(value) && value.length === 0)
+        ? "(no answer)"
         : Array.isArray(value)
           ? value.join(", ")
           : question.kind === "scale"
