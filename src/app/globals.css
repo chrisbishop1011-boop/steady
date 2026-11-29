@@ -33,6 +33,11 @@
   --header-line: #46542f;
 
   /* Derived tints — a ticked row is maple at ~12%. */
+  /* The garden scene */
+  --sand: #efe8d9;
+  --sand-line: #e0d7c2;
+  --water: #8ba9b5;
+
   --maple-tint: color-mix(in srgb, var(--maple) 12%, var(--surface));
   --moss-tint: color-mix(in srgb, var(--moss) 10%, var(--surface));
   --koi-tint: color-mix(in srgb, var(--koi) 12%, var(--surface));
@@ -61,6 +66,10 @@
     --header-ink-soft: #a39c8c;
     --header-line: #3b4232;
 
+    --sand: #2a2823;
+    --sand-line: #37332b;
+    --water: #5e7681;
+
     --maple-tint: color-mix(in srgb, var(--maple) 14%, var(--surface));
     --moss-tint: color-mix(in srgb, var(--moss) 12%, var(--surface));
     --koi-tint: color-mix(in srgb, var(--koi) 14%, var(--surface));
@@ -85,6 +94,9 @@
   --color-koi: var(--koi);
   --color-koi-tint: var(--koi-tint);
   --color-lake: var(--lake);
+  --color-sand: var(--sand);
+  --color-sand-line: var(--sand-line);
+  --color-water: var(--water);
   --color-grid: var(--grid);
 
   --color-header: var(--header);
@@ -125,6 +137,30 @@
   :focus-visible {
     outline: 2px solid var(--moss);
     outline-offset: 2px;
+  }
+}
+
+/* A category reaching its weekly target grows into the garden once. */
+@keyframes garden-grow {
+  from {
+    transform: scale(0.8);
+    opacity: 0.35;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.garden-grow {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: garden-grow 600ms cubic-bezier(0.2, 0.7, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .garden-grow {
+    animation: none;
   }
 }
 

@@ -1,3 +1,4 @@
+import { CATEGORIES, type Category } from "./categories";
 import { addDays, type ISODate } from "./dates";
 
 export type ScoreRow = { weeklyTarget: number; count: number };
@@ -50,6 +51,24 @@ export function streakEndingBefore(
   }
 
   return run;
+}
+
+/**
+ * How far each category got this week, 0 to 1. A category with no habits
+ * sits at 0 — the garden shows it as bare ground rather than hiding it.
+ */
+export function categoryProgress(
+  habits: { category: Category; weeklyTarget: number; count: number }[],
+): Record<Category, number> {
+  const progress = {} as Record<Category, number>;
+
+  for (const category of CATEGORIES) {
+    const rows = habits.filter((habit) => habit.category === category);
+    const { percent } = weeklyScore(rows);
+    progress[category] = percent / 100;
+  }
+
+  return progress;
 }
 
 export function average(values: number[]): number | null {
