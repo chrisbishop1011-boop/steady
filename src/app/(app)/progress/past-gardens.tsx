@@ -23,6 +23,7 @@ export function PastGardens({ weeks }: { weeks: WeekSummary[] }) {
               >
                 <Garden
                   progress={week.garden}
+                  detail="compact"
                   className="block h-16 w-full"
                   title={`Garden for the week of ${formatShortDate(week.start)}`}
                 />

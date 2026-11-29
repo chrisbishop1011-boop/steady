@@ -33,10 +33,21 @@
   --header-line: #46542f;
 
   /* Derived tints — a ticked row is maple at ~12%. */
-  /* The garden scene */
-  --sand: #efe8d9;
-  --sand-line: #e0d7c2;
-  --water: #8ba9b5;
+  /* The garden scene — a temple garden in autumn, by daylight */
+  --g-sky: #dce8ee;
+  --g-cloud: #f4f6f5;
+  --g-pine: #2f4a3a;
+  --g-pine-light: #4e6b4f;
+  --g-moss: #55663f;
+  --g-maple: #c2452d;
+  --g-maple-soft: #d9774f;
+  --g-ginkgo: #e2c24a;
+  --g-stone: #cfcbc0;
+  --g-stone-shadow: #a9a497;
+  --g-roof: #5f6466;
+  --g-water: #9fb7c2;
+  --g-water-deep: #6e8a99;
+  --g-glow: #f3d28a;
 
   --maple-tint: color-mix(in srgb, var(--maple) 12%, var(--surface));
   --moss-tint: color-mix(in srgb, var(--moss) 10%, var(--surface));
@@ -66,9 +77,22 @@
     --header-ink-soft: #a39c8c;
     --header-line: #3b4232;
 
-    --sand: #2a2823;
-    --sand-line: #37332b;
-    --water: #5e7681;
+    /* The same garden at dusk. Only the sky is specified; the rest is
+       stepped down to match it, and the lanterns burn warmer. */
+    --g-sky: #2a3440;
+    --g-cloud: #3b4756;
+    --g-pine: #1d2e25;
+    --g-pine-light: #2e4337;
+    --g-moss: #3b4930;
+    --g-maple: #9a3827;
+    --g-maple-soft: #a85c3e;
+    --g-ginkgo: #b49640;
+    --g-stone: #8b8a83;
+    --g-stone-shadow: #5e5e59;
+    --g-roof: #3e4345;
+    --g-water: #3b4b57;
+    --g-water-deep: #26323c;
+    --g-glow: #ffd98a;
 
     --maple-tint: color-mix(in srgb, var(--maple) 14%, var(--surface));
     --moss-tint: color-mix(in srgb, var(--moss) 12%, var(--surface));
@@ -94,9 +118,6 @@
   --color-koi: var(--koi);
   --color-koi-tint: var(--koi-tint);
   --color-lake: var(--lake);
-  --color-sand: var(--sand);
-  --color-sand-line: var(--sand-line);
-  --color-water: var(--water);
   --color-grid: var(--grid);
 
   --color-header: var(--header);
