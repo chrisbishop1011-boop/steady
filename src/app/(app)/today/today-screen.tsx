@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useOptimistic, useState, useTransition } from "react";
 
 import { setHabitLog } from "@/actions/logs";
+import { Garden, GardenLegend } from "@/components/garden";
 import {
   CheckIcon,
   ChevronLeftIcon,
@@ -18,7 +19,7 @@ import {
   relativeDayLabel,
   type ISODate,
 } from "@/lib/dates";
-import { weeklyScore } from "@/lib/score";
+import { categoryProgress, weeklyScore } from "@/lib/score";
 
 import { DayNotes } from "./day-notes";
 
@@ -59,6 +60,8 @@ export function TodayScreen({
 }: Props) {
   const [, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  // Set briefly when a tick completes a category, so the garden grows once.
+  const [grown, setGrown] = useState<Category | null>(null);
 
   const [optimistic, applyToggle] = useOptimistic(
     { done: initialDone, counts: initialWeekCounts },
@@ -85,11 +88,35 @@ export function TodayScreen({
     })),
   );
 
+  const scoreRows = habits.map((habit) => ({
+    category: habit.category,
+    weeklyTarget: habit.weeklyTarget,
+    count: optimistic.counts[habit.id] ?? 0,
+  }));
+  const progress = categoryProgress(scoreRows);
+
   // streakBase ends yesterday, so an untouched morning still shows the run.
   const streak = streakBase + (optimistic.done.length > 0 ? 1 : 0);
 
   function toggle(habit: TodayHabit) {
     const done = !doneToday.has(habit.id);
+
+    if (done) {
+      const after = habits.map((item) => ({
+        category: item.category,
+        weeklyTarget: item.weeklyTarget,
+        count:
+          (optimistic.counts[item.id] ?? 0) + (item.id === habit.id ? 1 : 0),
+      }));
+      const reached =
+        progress[habit.category] < 1 &&
+        categoryProgress(after)[habit.category] >= 1;
+
+      if (reached) {
+        setGrown(habit.category);
+        window.setTimeout(() => setGrown(null), 700);
+      }
+    }
 
     startTransition(async () => {
       setError(null);
@@ -151,6 +178,17 @@ export function TodayScreen({
       </header>
 
       <main className="mx-auto max-w-md px-4">
+        <section className="mt-4">
+          <div className="overflow-hidden rounded-card border border-line">
+            <Garden
+              progress={progress}
+              grown={grown}
+              className="block h-[33vh] max-h-[260px] min-h-[150px] w-full"
+            />
+          </div>
+          <GardenLegend progress={progress} className="mt-2.5" />
+        </section>
+
         <section className="mt-5 rounded-card border border-line bg-surface p-4">
           <div className="flex items-end justify-between gap-4">
             <div>

@@ -2,6 +2,8 @@ import { UserButton } from "@clerk/nextjs";
 import type { Metadata } from "next";
 
 import { AppHeader } from "@/components/app-header";
+import { Garden, GardenLegend, type GardenProgress } from "@/components/garden";
+import type { Category } from "@/lib/categories";
 import { EmptyState } from "@/components/empty-state";
 import {
   addDays,
@@ -16,9 +18,10 @@ import {
   listHabitLogsBetween,
   listHabits,
 } from "@/lib/queries";
-import { average, weeklyScore } from "@/lib/score";
+import { average, categoryProgress, weeklyScore } from "@/lib/score";
 import { getToday, requireUserId } from "@/lib/session";
 
+import { PastGardens } from "./past-gardens";
 import { WeekGrid } from "./week-grid";
 import { WeeklyBars, type WeekSummary } from "./weekly-bars";
 
@@ -92,12 +95,14 @@ export default async function ProgressPage() {
       return existed && (habit.active || (counts[habit.id] ?? 0) > 0);
     });
 
-    const score = weeklyScore(
-      eligible.map((habit) => ({
-        weeklyTarget: habit.weeklyTarget,
-        count: counts[habit.id] ?? 0,
-      })),
-    );
+    const rows = eligible.map((habit) => ({
+      category: habit.category as Category,
+      weeklyTarget: habit.weeklyTarget,
+      count: counts[habit.id] ?? 0,
+    }));
+
+    const score = weeklyScore(rows);
+    const garden = categoryProgress(rows);
 
     const energies = days
       .filter(
@@ -112,8 +117,11 @@ export default async function ProgressPage() {
       earned: score.earned,
       target: score.target,
       avgEnergy: average(energies),
+      garden,
     };
   });
+
+  const thisWeek: GardenProgress = weeks[weeks.length - 1].garden;
 
   return (
     <>
@@ -125,6 +133,21 @@ export default async function ProgressPage() {
 
       <main className="mx-auto max-w-md px-4 pt-6">
         <section>
+          <div className="overflow-hidden rounded-card border border-line">
+            <Garden
+              progress={thisWeek}
+              className="block h-[40vh] max-h-[320px] min-h-[180px] w-full"
+            />
+          </div>
+          <GardenLegend progress={thisWeek} className="mt-3" />
+        </section>
+
+        <section className="mt-9">
+          <h2 className="display px-1 text-sm text-muted">Past gardens</h2>
+          <PastGardens weeks={weeks} />
+        </section>
+
+        <section className="mt-9">
           <h2 className="display px-1 text-sm text-muted">This week</h2>
           {gridRows.length > 0 ? (
             <WeekGrid

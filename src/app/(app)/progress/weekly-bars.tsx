@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import type { GardenProgress } from "@/components/garden";
 import { formatShortDate, type ISODate } from "@/lib/dates";
 
 export type WeekSummary = {
@@ -11,6 +12,7 @@ export type WeekSummary = {
   earned: number;
   target: number;
   avgEnergy: number | null;
+  garden: GardenProgress;
 };
 
 function energyText(avgEnergy: number | null) {
