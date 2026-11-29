@@ -7,7 +7,12 @@ import { redirect } from "next/navigation";
 import { db } from "@/db";
 import { habits, onboarding } from "@/db/schema";
 import { clampSummary, PlanSchema, type Plan } from "@/lib/plan";
-import { findQuestion, isValidAnswer, type AnswerValue } from "@/lib/questions";
+import {
+  findQuestion,
+  isValidAnswer,
+  type AnswerMap,
+  type AnswerValue,
+} from "@/lib/questions";
 import { requireUserId } from "@/lib/session";
 
 /** Saves one answer as it's given, so the quiz can be resumed. */
@@ -31,6 +36,35 @@ export async function saveAnswer(input: {
       // jsonb || jsonb merges the patch into whatever is already stored.
       set: { answers: sql`${onboarding.answers} || ${patch}::jsonb` },
     });
+}
+
+/**
+ * Moves answers given before sign-up into the database. Existing answers win,
+ * so re-running this can never overwrite something answered while signed in.
+ */
+export async function importQuizAnswers(answers: AnswerMap): Promise<void> {
+  const userId = await requireUserId();
+
+  const clean: AnswerMap = {};
+  for (const [id, value] of Object.entries(answers)) {
+    const question = findQuestion(id);
+    if (question && isValidAnswer(question, value)) clean[id] = value;
+  }
+
+  if (Object.keys(clean).length === 0) return;
+
+  const patch = JSON.stringify(clean);
+
+  await db()
+    .insert(onboarding)
+    .values({ userId, answers: clean })
+    .onConflictDoUpdate({
+      target: onboarding.userId,
+      // Imported answers go underneath whatever is already stored.
+      set: { answers: sql`${patch}::jsonb || ${onboarding.answers}` },
+    });
+
+  revalidatePath("/onboarding");
 }
 
 /** Creates the habits from an accepted plan and finishes onboarding. */

@@ -273,6 +273,11 @@ export function firstUnansweredIndex(answers: AnswerMap): number {
   return index === -1 ? QUESTIONS.length - 1 : index;
 }
 
+/** True once every question has a valid answer — the plan can be built. */
+export function allAnswered(answers: AnswerMap): boolean {
+  return QUESTIONS.every((question) => isAnswered(question, answers));
+}
+
 /** How many habits the plan should contain, from the last question. */
 export function habitCountForAppetite(answers: AnswerMap): number {
   switch (answers.q20) {
