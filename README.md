@@ -215,7 +215,8 @@ and Finish.
 and reopens the quiz. It never deletes habits — an accepted plan is added
 alongside whatever is already there.
 
-The model is `claude-sonnet-5`, set in `src/app/api/plan/route.ts`.
+The model is `claude-sonnet-5-5`, set as `PLAN_MODEL` in
+`src/lib/plan-generation.ts`.
 
 ## How the numbers work
 

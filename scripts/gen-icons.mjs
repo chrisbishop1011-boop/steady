@@ -27,8 +27,8 @@ const PALE_LAKE = [0xb9, 0xc8, 0xcf]; // the stone
 
 const DEG = Math.PI / 180;
 
-const SLAB = { cx: 48, cy: 64, rx: 24, ry: 7.5, rotation: -6 };
-const STONE = { cx: 58, cy: 49, r: 7.5 };
+const SLAB = { cx: 48, cy: 60, rx: 30, ry: 9, rotation: -6 };
+const STONE = { cx: 61, cy: 42, r: 9.5 };
 
 const SAMPLES = 4;
 
